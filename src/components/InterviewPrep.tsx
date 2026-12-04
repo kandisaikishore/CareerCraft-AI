@@ -3,10 +3,11 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { MessageSquare, Send, Loader2, User, Bot, Sparkles } from "lucide-react";
+import { MessageSquare, Send, Loader2, User, Bot } from "lucide-react";
 import { startMockInterview } from "@/src/services/geminiService";
 import { ResumeData, InterviewMessage } from "@/src/types";
 import ReactMarkdown from "react-markdown";
+import { toast } from "sonner";
 
 export function InterviewPrep({ resumeData }: { resumeData: ResumeData }) {
   const [jobDescription, setJobDescription] = useState("");
@@ -23,15 +24,22 @@ export function InterviewPrep({ resumeData }: { resumeData: ResumeData }) {
   }, [messages]);
 
   const handleStartInterview = async () => {
-    if (!jobDescription) return;
+    const description = jobDescription.trim();
+    if (!description) {
+      toast.error("Please paste a job description before starting.");
+      return;
+    }
+
     setLoading(true);
-    setInterviewStarted(true);
     try {
       const initialPrompt = "Hello! I'm ready for the mock interview. Please start by introducing yourself and asking the first question.";
-      const response = await startMockInterview(resumeData, jobDescription, [{ role: "user", content: initialPrompt }]);
+      const response = await startMockInterview(resumeData, description, [{ role: "user", content: initialPrompt }]);
       setMessages([{ role: "assistant", content: response, timestamp: Date.now() }]);
+      setInterviewStarted(true);
     } catch (error) {
       console.error("Failed to start interview:", error);
+      toast.error("Could not start the mock interview. Check your AI configuration and try again.");
+      setInterviewStarted(false);
     } finally {
       setLoading(false);
     }
@@ -42,7 +50,7 @@ export function InterviewPrep({ resumeData }: { resumeData: ResumeData }) {
 
     const userMessage: InterviewMessage = {
       role: "user",
-      content: input,
+      content: input.trim(),
       timestamp: Date.now(),
     };
 
@@ -55,6 +63,9 @@ export function InterviewPrep({ resumeData }: { resumeData: ResumeData }) {
       setMessages((prev) => [...prev, { role: "assistant", content: response, timestamp: Date.now() }]);
     } catch (error) {
       console.error("Failed to get response:", error);
+      setMessages((prev) => prev.filter((message) => message !== userMessage));
+      setInput(userMessage.content);
+      toast.error("Your answer could not be sent. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -85,16 +96,14 @@ export function InterviewPrep({ resumeData }: { resumeData: ResumeData }) {
           <Button
             className="w-full"
             onClick={handleStartInterview}
-            disabled={loading || !jobDescription}
+            disabled={loading || !jobDescription.trim()}
           >
-            {loading
-              ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Preparing Interview...
-                </>
-              )
-              : "Start Mock Interview"}
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Preparing Interview...
+              </>
+            ) : "Start Mock Interview"}
           </Button>
         </CardContent>
       </Card>
@@ -116,31 +125,20 @@ export function InterviewPrep({ resumeData }: { resumeData: ResumeData }) {
       <ScrollArea className="flex-1 p-4">
         <div className="space-y-4">
           {messages.map((msg, i) => (
-            <div
-              key={i}
-              className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
-            >
-              <div
-                className={`max-w-[80%] p-3 rounded-2xl ${
-                  msg.role === "user"
-                    ? "bg-blue-600 text-white rounded-tr-none"
-                    : "bg-slate-100 text-slate-800 rounded-tl-none"
-                }`}
-              >
+            <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+              <div className={`max-w-[80%] p-3 rounded-2xl ${msg.role === "user" ? "bg-blue-600 text-white rounded-tr-none" : "bg-slate-100 text-slate-800 rounded-tl-none"}`}>
                 <div className="flex items-center gap-2 mb-1 opacity-70 text-[10px] uppercase font-bold tracking-wider">
-                  {msg.role === "user"
-                    ? (
-                      <>
-                        <span>You</span>
-                        <User className="w-3 h-3" />
-                      </>
-                    )
-                    : (
-                      <>
-                        <Bot className="w-3 h-3" />
-                        <span>AI Interviewer</span>
-                      </>
-                    )}
+                  {msg.role === "user" ? (
+                    <>
+                      <span>You</span>
+                      <User className="w-3 h-3" />
+                    </>
+                  ) : (
+                    <>
+                      <Bot className="w-3 h-3" />
+                      <span>AI Interviewer</span>
+                    </>
+                  )}
                 </div>
                 <div className="prose prose-sm prose-slate max-w-none dark:prose-invert">
                   <ReactMarkdown>{msg.content}</ReactMarkdown>
