@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Sparkles, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { optimizeResume } from "@/src/services/geminiService";
 import { ResumeData } from "@/src/types";
+import { toast } from "sonner";
 
 export function AIOptimizer({ resumeData }: { resumeData: ResumeData }) {
   const [jobDescription, setJobDescription] = useState("");
@@ -13,13 +14,20 @@ export function AIOptimizer({ resumeData }: { resumeData: ResumeData }) {
   const [results, setResults] = useState<any>(null);
 
   const handleOptimize = async () => {
-    if (!jobDescription) return;
+    const description = jobDescription.trim();
+    if (!description) {
+      toast.error("Please paste a job description before analyzing.");
+      return;
+    }
+
     setLoading(true);
+    setResults(null);
     try {
-      const data = await optimizeResume(resumeData, jobDescription);
+      const data = await optimizeResume(resumeData, description);
       setResults(data);
     } catch (error) {
       console.error("Optimization failed:", error);
+      toast.error("Resume analysis failed. Check your AI configuration and try again.");
     } finally {
       setLoading(false);
     }
@@ -44,10 +52,10 @@ export function AIOptimizer({ resumeData }: { resumeData: ResumeData }) {
             value={jobDescription}
             onChange={(e) => setJobDescription(e.target.value)}
           />
-          <Button 
-            className="w-full" 
-            onClick={handleOptimize} 
-            disabled={loading || !jobDescription}
+          <Button
+            className="w-full"
+            onClick={handleOptimize}
+            disabled={loading || !jobDescription.trim()}
           >
             {loading ? (
               <>
@@ -75,7 +83,7 @@ export function AIOptimizer({ resumeData }: { resumeData: ResumeData }) {
                 </span>
               </div>
               <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                <div 
+                <div
                   className={`h-full transition-all duration-1000 ${results.matchScore > 70 ? 'bg-green-500' : 'bg-orange-500'}`}
                   style={{ width: `${results.matchScore}%` }}
                 />

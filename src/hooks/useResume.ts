@@ -18,14 +18,50 @@ const INITIAL_DATA: ResumeData = {
   languages: [],
 };
 
+function loadResumeData(): ResumeData {
+  try {
+    if (typeof window === 'undefined') return INITIAL_DATA;
+
+    const saved = window.localStorage.getItem('resume-data');
+    if (!saved) return INITIAL_DATA;
+
+    const parsed: unknown = JSON.parse(saved);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return INITIAL_DATA;
+    }
+
+    const data = parsed as Partial<ResumeData>;
+    return {
+      ...INITIAL_DATA,
+      ...data,
+      personalInfo: {
+        ...INITIAL_DATA.personalInfo,
+        ...(data.personalInfo && typeof data.personalInfo === 'object'
+          ? data.personalInfo
+          : {}),
+      },
+      experience: Array.isArray(data.experience) ? data.experience : [],
+      education: Array.isArray(data.education) ? data.education : [],
+      skills: Array.isArray(data.skills) ? data.skills : [],
+      projects: Array.isArray(data.projects) ? data.projects : [],
+      languages: Array.isArray(data.languages) ? data.languages : [],
+    };
+  } catch {
+    // A malformed or inaccessible local-storage value should not prevent the editor from opening.
+    return INITIAL_DATA;
+  }
+}
+
 export function useResume() {
-  const [resumeData, setResumeData] = useState<ResumeData>(() => {
-    const saved = localStorage.getItem('resume-data');
-    return saved ? JSON.parse(saved) : INITIAL_DATA;
-  });
+  const [resumeData, setResumeData] = useState<ResumeData>(loadResumeData);
 
   useEffect(() => {
-    localStorage.setItem('resume-data', JSON.stringify(resumeData));
+    try {
+      window.localStorage.setItem('resume-data', JSON.stringify(resumeData));
+    } catch (error) {
+      // Storage can be unavailable or full; keep the in-memory editor usable.
+      console.warn('Unable to persist resume data:', error);
+    }
   }, [resumeData]);
 
   const updatePersonalInfo = (info: Partial<ResumeData['personalInfo']>) => {
